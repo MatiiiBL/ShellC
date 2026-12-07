@@ -32,17 +32,19 @@ to *stderr*.
 
 ## Building and running
 
-You need a C compiler (`clang` or `gcc`) and `make`. That's it: no extra
-libraries, just plain C and the standard Unix system calls. 
+You need a C17 compiler (`clang` or `gcc`) and `make`. That's it: no extra
+libraries, just plain C and the standard Unix system calls.
 
 ```sh
 make          # builds build/shellc
 make run      # builds it and starts the shell
-make debug    # an extra-careful build in build/debug/shellc (more on that below)
+make debug    # an extra-careful build in build/debug/shellc, with AddressSanitizer and UndefinedBehaviorSanitizer on
 make clean    # deletes the build/ folder
+make rebuild  # clean, then build
 ```
 
-You can pipe the commands if you want to! 
+You can also feed it commands on stdin instead of typing them (that's the
+shell's input coming from a pipe; the shell itself doesn't understand `|`):
 
 ```sh
 printf 'echo hi\ncd /usr\npwd\n' | ./build/shellc
@@ -71,7 +73,7 @@ The code is split up the same way, one file per step:
 | `src/builtin.c` | the built-in commands, `cd` and `exit` |
 | `src/exec.c` | starts programs and reports how they ended |
 
-Each one has a matching header in `include/`.
+Each one except `main.c` has a matching header in `include/`.
 
 ## Also...
 
