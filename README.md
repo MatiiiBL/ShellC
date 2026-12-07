@@ -2,12 +2,18 @@
 
 [![build](https://github.com/MatiiiBL/ShellC/actions/workflows/build.yml/badge.svg)](https://github.com/MatiiiBL/ShellC/actions/workflows/build.yml)
 
-A tiny Unix shell written in C. Think of it as a very, very small `bash`.
+A tiny Unix shell written in C. Think of it as a very, very small `bash`: it
+runs programs (looking them up in `$PATH`), has `cd` and `exit` built in,
+understands quotes, and tells you when a command fails. That's about it (see
+[what it doesn't do](#what-it-doesnt-do)).
+
+It's a learning project that goes through what a shell does underneath:
+reading a line, splitting it into words, then `fork`, `exec`, `wait` and
+signals.
 
 ## What it can do
 
-- I'll just show a simple scenario case of what it looks like:
-
+Here's a simple example of what it looks like:
 
 ```
 $ echo hello world
@@ -30,23 +36,41 @@ $ exit
 Everything the shell itself prints (the `$ ` prompt and the `error:` lines) goes
 to *stderr*.
 
+## What it doesn't do
+
+- No pipes (`|`), redirections (`<`, `>`), `;`, `&&`, background jobs (`&`),
+  variables (`$HOME`), wildcards (`*`) or backslash escapes. They're all passed
+  to the program as plain text.
+- Words are split on spaces only, so a tab doesn't separate them.
+- `cd` needs exactly one directory (a plain `cd` doesn't take you home), and
+  `exit` ignores its arguments and always exits with status 0.
+- Ctrl-C isn't handled, so it ends the shell too, not just the running
+  command. Ctrl-D on an empty line quits, like `exit`.
+
 ## Building and running
 
-You need a C compiler (`clang` or `gcc`) and `make`. That's it: no extra
-libraries, just plain C and the standard Unix system calls. 
+You need a C17 compiler (`clang` or `gcc`) and `make`. That's it: no extra
+libraries, just plain C and the standard Unix system calls.
 
 ```sh
 make          # builds build/shellc
 make run      # builds it and starts the shell
-make debug    # an extra-careful build in build/debug/shellc (more on that below)
+make debug    # an extra-careful build in build/debug/shellc, with AddressSanitizer and UndefinedBehaviorSanitizer on
 make clean    # deletes the build/ folder
+make rebuild  # clean, then build
 ```
 
-You can pipe the commands if you want to! 
+You can also feed it commands on stdin instead of typing them (that's the
+shell's input coming from a pipe; the shell itself doesn't understand `|`):
 
 ```sh
 printf 'echo hi\ncd /usr\npwd\n' | ./build/shellc
 ```
+
+The CI ([`build.yml`](.github/workflows/build.yml)) builds it on Ubuntu with
+both gcc and clang, fails if the compiler prints any warning, and builds the
+sanitizer version too. There are no automated tests: CI only checks that it
+builds.
 
 ## How it works
 
@@ -71,11 +95,13 @@ The code is split up the same way, one file per step:
 | `src/builtin.c` | the built-in commands, `cd` and `exit` |
 | `src/exec.c` | starts programs and reports how they ended |
 
-Each one has a matching header in `include/`.
+Each one except `main.c` has a matching header in `include/`.
 
-## Also...
+## A few details
 
-It reads the input one byte at a time. Sounds slow, but it's because the programs that the shell starts shares the input. So, if the shell grabs everything at once, it could take lines that were ment to for the proram.
+It reads the input one byte at a time. Sounds slow, but it's on purpose: the
+programs the shell starts share its input, so if the shell grabbed everything
+at once, it could take lines that were meant for the program.
 
 For instance:
 
@@ -86,13 +112,22 @@ printf 'cat\nhello\n' | ./build/shellc
 `cat` should get the `hello`, and it does, because the shell only ever takes its
 own line.
 
-There's no malloc anywhere. The limit is at most 100 arguments, so a couple of fixed-size
-arrays are enough more than enough!
+There's no malloc anywhere. A line is at most 1000 characters (newline
+included) with at most 100 arguments, so a couple of fixed-size arrays are more
+than enough! A line that's too long gets an error instead of being cut off.
 
-cd and exit are built in. 
+A failed command never becomes a second shell! If the program can't be
+started, the child process prints the error and quits right away with
+`_exit(127)`, so it never gets back to the shell's loop.
 
-A failed command never becomes a second shell! Cause if it doesn't work, the fork would print the error and quit instantly with _exit(127)
+I had a bug where, if the shell's own output went to a pipe that nobody was
+reading anymore (like `./build/shellc 2>&1 | head -1`), the system killed the
+shell with the SIGPIPE signal. Now the shell catches that signal with a handler
+that literally does nothing, so the write just fails and it moves on. (If I
+just ignored the signal, every program the shell starts would inherit that and
+ignore it too. A handler is reset when a program starts, so they're
+unaffected.)
 
-I had a bug that if the output goes to a pipe that noone's reading, the system would kill it with the SIGPIPE signal, but now the shell catches the signal with a handler that literally does nothing and moves on. (if i just ignore it would be passed to every program that it starts)
-
-Finally: this project was done by using assistive AI to help with concepts that were unknown to me as there's some aspects of the project that didn't grasp fully before. However, everything in this project was completely written and tested by myself! 
+Finally: I used AI as a helper to learn concepts that were new to me, since
+there were some parts of this project I didn't fully grasp before. However,
+everything in this project was written and tested by myself!
