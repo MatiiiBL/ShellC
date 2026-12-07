@@ -2,12 +2,18 @@
 
 [![build](https://github.com/MatiiiBL/ShellC/actions/workflows/build.yml/badge.svg)](https://github.com/MatiiiBL/ShellC/actions/workflows/build.yml)
 
-A tiny Unix shell written in C. Think of it as a very, very small `bash`.
+A tiny Unix shell written in C. Think of it as a very, very small `bash`: it
+runs programs (looking them up in `$PATH`), has `cd` and `exit` built in,
+understands quotes, and tells you when a command fails. That's about it (see
+[what it doesn't do](#what-it-doesnt-do)).
+
+It's a learning project: I wanted to see what a shell actually does
+underneath, from reading a line and splitting it into words to `fork`, `exec`,
+`wait` and signals.
 
 ## What it can do
 
-- I'll just show a simple scenario case of what it looks like:
-
+Here's a simple example of what it looks like:
 
 ```
 $ echo hello world
@@ -29,6 +35,17 @@ $ exit
 
 Everything the shell itself prints (the `$ ` prompt and the `error:` lines) goes
 to *stderr*.
+
+## What it doesn't do
+
+- No pipes (`|`), redirections (`<`, `>`), `;`, `&&`, background jobs (`&`),
+  variables (`$HOME`), wildcards (`*`) or backslash escapes. They're all passed
+  to the program as plain text.
+- Words are split on spaces only, so a tab doesn't separate them.
+- `cd` needs exactly one directory (a plain `cd` doesn't take you home), and
+  `exit` ignores its arguments and always exits with status 0.
+- Ctrl-C isn't handled, so it ends the shell too, not just the running
+  command. Ctrl-D on an empty line quits, like `exit`.
 
 ## Building and running
 
