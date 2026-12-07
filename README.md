@@ -7,9 +7,9 @@ runs programs (looking them up in `$PATH`), has `cd` and `exit` built in,
 understands quotes, and tells you when a command fails. That's about it (see
 [what it doesn't do](#what-it-doesnt-do)).
 
-It's a learning project: I wanted to see what a shell actually does
-underneath, from reading a line and splitting it into words to `fork`, `exec`,
-`wait` and signals.
+It's a learning project that goes through what a shell does underneath:
+reading a line, splitting it into words, then `fork`, `exec`, `wait` and
+signals.
 
 ## What it can do
 
